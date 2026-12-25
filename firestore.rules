@@ -1,0 +1,131 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 10000000 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 36500 &&
+             data.preferredAccent in ['US', 'UK'] &&
+             data.speechRate is number && data.speechRate >= 0.5 && data.speechRate <= 1.5 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLessonProgress(data, userId, lessonId) {
+      return data.userId is string && data.userId == userId &&
+             data.lessonId is string && data.lessonId == lessonId &&
+             data.levelId in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] &&
+             data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 100 &&
+             data.attempts is int && data.attempts >= 1 && data.attempts <= 100000 &&
+             data.mastered is bool &&
+             data.completedAt is timestamp && data.completedAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSavedCard(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.english is string && data.english.size() >= 1 && data.english.size() <= 160 &&
+             data.sorani is string && data.sorani.size() >= 1 && data.sorani.size() <= 200 &&
+             data.ipa is string && data.ipa.size() <= 120 &&
+             data.soraniPhonetic is string && data.soraniPhonetic.size() <= 160 &&
+             data.levelId in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'CUSTOM'] &&
+             data.notes is string && data.notes.size() <= 240 &&
+             data.reviewCount is int && data.reviewCount >= 0 && data.reviewCount <= 100000 &&
+             data.mastered is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'totalXp', 'streakDays', 'preferredAccent', 'speechRate', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'totalXp', 'streakDays', 'preferredAccent', 'speechRate', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'totalXp', 'streakDays', 'preferredAccent', 'speechRate', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /lessonProgress/{lessonId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(lessonId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(lessonId) &&
+                         incoming().keys().hasAll(['userId', 'lessonId', 'levelId', 'bestScore', 'attempts', 'mastered', 'completedAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'lessonId', 'levelId', 'bestScore', 'attempts', 'mastered', 'completedAt', 'updatedAt']) &&
+                         isValidLessonProgress(incoming(), userId, lessonId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(lessonId) &&
+                         isValidLessonProgress(incoming(), userId, lessonId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().lessonId == existing().lessonId &&
+                         incoming().levelId == existing().levelId &&
+                         incoming().completedAt == existing().completedAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['bestScore', 'attempts', 'mastered', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(lessonId);
+      }
+
+      match /savedCards/{cardId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(cardId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(cardId) &&
+                         incoming().keys().hasAll(['userId', 'english', 'sorani', 'ipa', 'soraniPhonetic', 'levelId', 'notes', 'reviewCount', 'mastered', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'english', 'sorani', 'ipa', 'soraniPhonetic', 'levelId', 'notes', 'reviewCount', 'mastered', 'createdAt', 'updatedAt']) &&
+                         isValidSavedCard(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(cardId) &&
+                         isValidSavedCard(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['english', 'sorani', 'ipa', 'soraniPhonetic', 'levelId', 'notes', 'reviewCount', 'mastered', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(cardId);
+      }
+    }
+  }
+}

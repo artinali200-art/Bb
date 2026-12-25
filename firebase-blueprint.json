@@ -1,0 +1,159 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Learner profile, XP, streak, and audio pronunciation preferences.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase user UID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Learner display name."
+        },
+        "totalXp": {
+          "type": "integer",
+          "description": "Total earned experience points across lessons and quizzes."
+        },
+        "streakDays": {
+          "type": "integer",
+          "description": "Consecutive study days."
+        },
+        "preferredAccent": {
+          "type": "string",
+          "enum": ["US", "UK"],
+          "description": "Preferred English audio pronunciation accent."
+        },
+        "speechRate": {
+          "type": "number",
+          "description": "Audio speech playback speed multiplier (0.5 to 1.5)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "displayName", "totalXp", "streakDays", "preferredAccent", "speechRate", "createdAt", "updatedAt"]
+    },
+    "LessonProgress": {
+      "title": "LessonProgress",
+      "description": "Per-lesson completion status, attempts, and best quiz score for a learner.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "lessonId": {
+          "type": "string",
+          "description": "Identifier of the curriculum lesson."
+        },
+        "levelId": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1", "C2"],
+          "description": "CEFR mastery tier."
+        },
+        "bestScore": {
+          "type": "integer",
+          "description": "Highest quiz percentage score (0-100)."
+        },
+        "attempts": {
+          "type": "integer",
+          "description": "Number of completed quiz attempts."
+        },
+        "mastered": {
+          "type": "boolean",
+          "description": "Whether the lesson reached mastery threshold (>= 70%)."
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of first completion (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "lessonId", "levelId", "bestScore", "attempts", "mastered", "completedAt", "updatedAt"]
+    },
+    "SavedCard": {
+      "title": "SavedCard",
+      "description": "Bookmarked or custom English-Kurdish Sorani flashcard for spaced review.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "english": {
+          "type": "string",
+          "description": "English word or phrase."
+        },
+        "sorani": {
+          "type": "string",
+          "description": "Kurdish Sorani translation."
+        },
+        "ipa": {
+          "type": "string",
+          "description": "IPA phonetic transcription."
+        },
+        "soraniPhonetic": {
+          "type": "string",
+          "description": "Kurdish Sorani pronunciation guide."
+        },
+        "levelId": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1", "C2", "CUSTOM"],
+          "description": "CEFR level or CUSTOM user card."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional usage note or memory aid."
+        },
+        "reviewCount": {
+          "type": "integer",
+          "description": "Number of times reviewed."
+        },
+        "mastered": {
+          "type": "boolean",
+          "description": "Whether the learner marked this card as mastered."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of card creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last review/edit (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "english", "sorani", "ipa", "soraniPhonetic", "levelId", "notes", "reviewCount", "mastered", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User learning profile and audio settings."
+    },
+    "/users/{userId}/lessonProgress/{lessonId}": {
+      "schema": { "$ref": "#/entities/LessonProgress" },
+      "description": "Per-lesson quiz score and mastery progress for the user."
+    },
+    "/users/{userId}/savedCards/{cardId}": {
+      "schema": { "$ref": "#/entities/SavedCard" },
+      "description": "User's saved English-Kurdish Sorani flashcards."
+    }
+  }
+}
